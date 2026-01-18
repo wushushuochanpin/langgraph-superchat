@@ -1,0 +1,238 @@
+{
+  "version": "1.0",
+  "quick_mode": {
+    "title": "快速模式：ReAct Agent",
+    "description": "预构建 ReAct Agent 的配置集合。",
+    "fields": [
+      {
+        "id": "model",
+        "label": "模型",
+        "required": true,
+        "component": "select",
+        "description": "LLM 模型标识，支持 provider:model 字符串或静态模型实例。"
+      },
+      {
+        "id": "tools",
+        "label": "工具",
+        "required": true,
+        "component": "multi-select",
+        "description": "工具列表，空列表表示不启用工具调用。"
+      },
+      {
+        "id": "prompt",
+        "label": "系统提示词",
+        "required": false,
+        "component": "textarea",
+        "description": "System prompt，可为字符串或可运行体。"
+      },
+      {
+        "id": "response_format",
+        "label": "结构化输出",
+        "required": false,
+        "component": "json-schema-editor",
+        "description": "结构化输出 schema（JSON Schema / TypedDict / Pydantic）。"
+      },
+      {
+        "id": "pre_model_hook",
+        "label": "前置 Hook",
+        "required": false,
+        "component": "node-selector",
+        "description": "LLM 前置处理节点（裁剪、摘要等）。"
+      },
+      {
+        "id": "post_model_hook",
+        "label": "后置 Hook",
+        "required": false,
+        "component": "node-selector",
+        "description": "LLM 后置处理节点（HITL、校验等）。"
+      },
+      {
+        "id": "state_schema",
+        "label": "状态 Schema",
+        "required": false,
+        "component": "schema-editor",
+        "description": "自定义状态结构，需包含 messages 与 remaining_steps。"
+      },
+      {
+        "id": "context_schema",
+        "label": "上下文 Schema",
+        "required": false,
+        "component": "schema-editor",
+        "description": "运行时 context 结构定义。"
+      },
+      {
+        "id": "checkpointer",
+        "label": "Checkpointer",
+        "required": false,
+        "component": "select",
+        "description": "持久化配置：None / InMemory / Sqlite / Postgres / 自定义。"
+      },
+      {
+        "id": "store",
+        "label": "全局 Store",
+        "required": false,
+        "component": "select",
+        "description": "跨线程的全局存储。"
+      },
+      {
+        "id": "interrupt_before",
+        "label": "前置中断",
+        "required": false,
+        "component": "multi-select",
+        "description": "在 agent/tools 前触发中断。"
+      },
+      {
+        "id": "interrupt_after",
+        "label": "后置中断",
+        "required": false,
+        "component": "multi-select",
+        "description": "在 agent/tools 后触发中断。"
+      },
+      {
+        "id": "debug",
+        "label": "调试模式",
+        "required": false,
+        "component": "toggle",
+        "description": "启用调试输出。"
+      },
+      {
+        "id": "version",
+        "label": "版本",
+        "required": false,
+        "component": "segmented-control",
+        "description": "工具执行策略版本 v1/v2。"
+      },
+      {
+        "id": "name",
+        "label": "子图名称",
+        "required": false,
+        "component": "text-input",
+        "description": "作为子图被引用时的名字。"
+      }
+    ]
+  },
+  "advanced_mode": {
+    "title": "高级模式：StateGraph / MessageGraph",
+    "description": "高级图编排配置，包含节点、边和 Schema。",
+    "fields": [
+      {
+        "id": "graph_type",
+        "label": "图类型",
+        "required": true,
+        "component": "select",
+        "description": "StateGraph 或 MessageGraph（后者已弃用）。"
+      },
+      {
+        "id": "state_schema",
+        "label": "状态 Schema",
+        "required": true,
+        "component": "schema-editor",
+        "description": "定义共享状态字段与 reducer。"
+      },
+      {
+        "id": "context_schema",
+        "label": "上下文 Schema",
+        "required": false,
+        "component": "schema-editor",
+        "description": "运行时 context 结构定义。"
+      },
+      {
+        "id": "input_schema",
+        "label": "输入 Schema",
+        "required": false,
+        "component": "schema-editor",
+        "description": "图输入结构。"
+      },
+      {
+        "id": "output_schema",
+        "label": "输出 Schema",
+        "required": false,
+        "component": "schema-editor",
+        "description": "图输出结构。"
+      },
+      {
+        "id": "nodes",
+        "label": "节点",
+        "required": true,
+        "component": "node-canvas",
+        "description": "节点集合（名称、执行体、策略）。"
+      },
+      {
+        "id": "edges",
+        "label": "边",
+        "required": true,
+        "component": "edge-canvas",
+        "description": "普通边/条件边连接与路由配置。"
+      },
+      {
+        "id": "interrupt_before",
+        "label": "前置中断",
+        "required": false,
+        "component": "multi-select",
+        "description": "在指定节点前触发中断。"
+      },
+      {
+        "id": "interrupt_after",
+        "label": "后置中断",
+        "required": false,
+        "component": "multi-select",
+        "description": "在指定节点后触发中断。"
+      },
+      {
+        "id": "checkpointer",
+        "label": "Checkpointer",
+        "required": false,
+        "component": "select",
+        "description": "持久化配置：None / InMemory / Sqlite / Postgres / 自定义。"
+      },
+      {
+        "id": "store",
+        "label": "全局 Store",
+        "required": false,
+        "component": "select",
+        "description": "跨线程的全局存储。"
+      },
+      {
+        "id": "debug",
+        "label": "调试模式",
+        "required": false,
+        "component": "toggle",
+        "description": "启用调试输出。"
+      },
+      {
+        "id": "name",
+        "label": "图名称",
+        "required": false,
+        "component": "text-input",
+        "description": "编译后的图名称。"
+      }
+    ]
+  },
+  "runtime_config": {
+    "title": "运行时配置（记忆/时间旅行）",
+    "description": "运行时 thread/checkpoint 参数。",
+    "fields": [
+      {
+        "id": "thread_id",
+        "label": "Thread ID",
+        "required": true,
+        "component": "text-input",
+        "description": "线程标识，用于分隔会话。"
+      },
+      {
+        "id": "checkpoint_id",
+        "label": "Checkpoint ID",
+        "required": false,
+        "component": "text-input",
+        "description": "指定 checkpoint 恢复或时间旅行。"
+      },
+      {
+        "id": "checkpoint_ns",
+        "label": "Checkpoint Namespace",
+        "required": false,
+        "component": "text-input",
+        "description": "子图/任务命名空间。"
+      }
+    ]
+  }
+}

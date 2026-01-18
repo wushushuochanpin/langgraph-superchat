@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LangGraph 可视化编排工作室</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <div>
+          <h1>LangGraph 可视化编排工作室</h1>
+          <p class="subtitle">前后端分离：前端消费后端 Schema 配置 API</p>
+        </div>
+        <div class="actions">
+          <button class="secondary">保存</button>
+          <button class="secondary">校验</button>
+          <button class="primary">运行</button>
+        </div>
+      </header>
+
+      <section class="app-body">
+        <aside class="sidebar">
+          <div class="panel">
+            <div class="mode-toggle">
+              <button class="mode-btn active" data-mode="quick">快速模式</button>
+              <button class="mode-btn" data-mode="advanced">高级模式</button>
+            </div>
+          </div>
+
+          <div class="panel" id="config-panel">
+            <div class="panel-title">配置项</div>
+            <div id="config-fields" class="panel-body"></div>
+          </div>
+
+          <div class="panel" id="runtime-panel">
+            <div class="panel-title">运行时配置</div>
+            <div id="runtime-fields" class="panel-body"></div>
+          </div>
+        </aside>
+
+        <main class="canvas">
+          <div class="canvas-header">
+            <h2>画布 Canvas</h2>
+            <div class="canvas-legend">
+              <span class="pill">节点</span>
+              <span class="pill pill-alt">普通边</span>
+              <span class="pill pill-warning">条件边</span>
+            </div>
+          </div>
+          <div class="canvas-body">
+            <div class="node">Agent Node</div>
+            <div class="node">Tool Node</div>
+            <div class="node">Validator</div>
+            <div class="edge">
+              <span>agent → tools</span>
+            </div>
+            <div class="edge conditional">
+              <span>router → {tool_a | tool_b}</span>
+            </div>
+            <div class="canvas-note">所有字段右侧带有说明 icon，可快速查看字段含义。</div>
+          </div>
+        </main>
+      </section>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

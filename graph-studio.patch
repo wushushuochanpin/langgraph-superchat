@@ -1,0 +1,801 @@
+From 62f22756e12c52fdb5d32b5e0f81a5a9ab7b6e01 Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Sun, 18 Jan 2026 15:49:33 +0000
+Subject: [PATCH] Add graph-studio schema-driven config UI demo (frontend +
+ backend)
+
+### Motivation
+- Provide a small, self-contained example that demonstrates a front-end consuming a back-end schema API to render full configuration for graph-based agents.
+- Make configuration UX explicit by including per-field help icons and a schema that covers quick/advanced/runtime options to guide integration and UI design.
+
+### Description
+- Add a new example at `examples/graph-studio/` with a backend API `examples/graph-studio/backend/app.py` that serves `GET /api/schema` and `GET /api/health` and enables CORS.
+- Provide a reusable configuration schema in `examples/graph-studio/backend/data/schema.json` that enumerates quick-mode, advanced-mode and runtime fields with labels, components, requirements and descriptions.
+- Add a decoupled frontend `examples/graph-studio/frontend/` containing `index.html`, `styles.css`, and `app.js` that fetches the schema, renders fields schema-driven, and shows an info icon on each field that displays the description.
+- Include a short `README.md` with run instructions and the intended front/back separation and usage notes.
+
+### Testing
+- Started the backend with `python examples/graph-studio/backend/app.py` and the frontend static server with `python -m http.server 5173`, both of which ran successfully.
+- Ran an automated Playwright script that loaded `http://127.0.0.1:5173` and captured a screenshot of the rendered demo, which completed successfully.
+- No unit test suites were modified or executed for this demo-only addition.
+---
+ examples/graph-studio/README.md               |  37 +++
+ examples/graph-studio/backend/app.py          |  48 ++++
+ .../graph-studio/backend/data/schema.json     | 238 ++++++++++++++++++
+ examples/graph-studio/frontend/app.js         | 106 +++++++
+ examples/graph-studio/frontend/index.html     |  70 ++++++
+ examples/graph-studio/frontend/styles.css     | 229 +++++++++++++++++
+ 6 files changed, 728 insertions(+)
+ create mode 100644 examples/graph-studio/README.md
+ create mode 100644 examples/graph-studio/backend/app.py
+ create mode 100644 examples/graph-studio/backend/data/schema.json
+ create mode 100644 examples/graph-studio/frontend/app.js
+ create mode 100644 examples/graph-studio/frontend/index.html
+ create mode 100644 examples/graph-studio/frontend/styles.css
+
+diff --git a/examples/graph-studio/README.md b/examples/graph-studio/README.md
+new file mode 100644
+index 0000000..6375f23
+--- /dev/null
++++ b/examples/graph-studio/README.md
+@@ -0,0 +1,37 @@
++# LangGraph 可视化编排工作室（示例）
++
++本目录提供一个前后端分离的演示页面：
++- **backend/** 提供配置 schema 的 API (`/api/schema`)。
++- **frontend/** 通过 fetch 读取 schema 并渲染 UI。
++
++## 目录结构
++
++```
++examples/graph-studio/
++  backend/
++    app.py
++    data/schema.json
++  frontend/
++    index.html
++    styles.css
++    app.js
++```
++
++## 运行方式
++
++### 1) 启动后端 API
++
++```bash
++python examples/graph-studio/backend/app.py
++```
++
++### 2) 启动前端静态服务
++
++```bash
++cd examples/graph-studio/frontend
++python -m http.server 5173
++```
++
++浏览器访问：`http://localhost:5173`
++
++> 前端默认调用 `http://localhost:8000/api/schema`，后端已开启 CORS。可按需调整。
+diff --git a/examples/graph-studio/backend/app.py b/examples/graph-studio/backend/app.py
+new file mode 100644
+index 0000000..3f65ff8
+--- /dev/null
++++ b/examples/graph-studio/backend/app.py
+@@ -0,0 +1,48 @@
++from __future__ import annotations
++
++import json
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from pathlib import Path
++from urllib.parse import urlparse
++
++BASE_DIR = Path(__file__).resolve().parent
++SCHEMA_PATH = BASE_DIR / "data" / "schema.json"
++
++
++class GraphStudioHandler(BaseHTTPRequestHandler):
++    def _send_json(self, payload: dict, status_code: int = 200) -> None:
++        body = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
++        self.send_response(status_code)
++        self.send_header("Content-Type", "application/json; charset=utf-8")
++        self.send_header("Access-Control-Allow-Origin", "*")
++        self.send_header("Content-Length", str(len(body)))
++        self.end_headers()
++        self.wfile.write(body)
++
++    def do_OPTIONS(self) -> None:  # noqa: N802
++        self.send_response(204)
++        self.send_header("Access-Control-Allow-Origin", "*")
++        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
++        self.send_header("Access-Control-Allow-Headers", "Content-Type")
++        self.end_headers()
++
++    def do_GET(self) -> None:  # noqa: N802
++        route = urlparse(self.path).path
++        if route == "/api/schema":
++            schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
++            self._send_json(schema)
++            return
++        if route == "/api/health":
++            self._send_json({"status": "ok"})
++            return
++        self._send_json({"error": "Not Found"}, status_code=404)
++
++
++def run(host: str = "0.0.0.0", port: int = 8000) -> None:
++    server = ThreadingHTTPServer((host, port), GraphStudioHandler)
++    print(f"Graph Studio API running on http://{host}:{port}")
++    server.serve_forever()
++
++
++if __name__ == "__main__":
++    run()
+diff --git a/examples/graph-studio/backend/data/schema.json b/examples/graph-studio/backend/data/schema.json
+new file mode 100644
+index 0000000..cd02bac
+--- /dev/null
++++ b/examples/graph-studio/backend/data/schema.json
+@@ -0,0 +1,238 @@
++{
++  "version": "1.0",
++  "quick_mode": {
++    "title": "快速模式：ReAct Agent",
++    "description": "预构建 ReAct Agent 的配置集合。",
++    "fields": [
++      {
++        "id": "model",
++        "label": "模型",
++        "required": true,
++        "component": "select",
++        "description": "LLM 模型标识，支持 provider:model 字符串或静态模型实例。"
++      },
++      {
++        "id": "tools",
++        "label": "工具",
++        "required": true,
++        "component": "multi-select",
++        "description": "工具列表，空列表表示不启用工具调用。"
++      },
++      {
++        "id": "prompt",
++        "label": "系统提示词",
++        "required": false,
++        "component": "textarea",
++        "description": "System prompt，可为字符串或可运行体。"
++      },
++      {
++        "id": "response_format",
++        "label": "结构化输出",
++        "required": false,
++        "component": "json-schema-editor",
++        "description": "结构化输出 schema（JSON Schema / TypedDict / Pydantic）。"
++      },
++      {
++        "id": "pre_model_hook",
++        "label": "前置 Hook",
++        "required": false,
++        "component": "node-selector",
++        "description": "LLM 前置处理节点（裁剪、摘要等）。"
++      },
++      {
++        "id": "post_model_hook",
++        "label": "后置 Hook",
++        "required": false,
++        "component": "node-selector",
++        "description": "LLM 后置处理节点（HITL、校验等）。"
++      },
++      {
++        "id": "state_schema",
++        "label": "状态 Schema",
++        "required": false,
++        "component": "schema-editor",
++        "description": "自定义状态结构，需包含 messages 与 remaining_steps。"
++      },
++      {
++        "id": "context_schema",
++        "label": "上下文 Schema",
++        "required": false,
++        "component": "schema-editor",
++        "description": "运行时 context 结构定义。"
++      },
++      {
++        "id": "checkpointer",
++        "label": "Checkpointer",
++        "required": false,
++        "component": "select",
++        "description": "持久化配置：None / InMemory / Sqlite / Postgres / 自定义。"
++      },
++      {
++        "id": "store",
++        "label": "全局 Store",
++        "required": false,
++        "component": "select",
++        "description": "跨线程的全局存储。"
++      },
++      {
++        "id": "interrupt_before",
++        "label": "前置中断",
++        "required": false,
++        "component": "multi-select",
++        "description": "在 agent/tools 前触发中断。"
++      },
++      {
++        "id": "interrupt_after",
++        "label": "后置中断",
++        "required": false,
++        "component": "multi-select",
++        "description": "在 agent/tools 后触发中断。"
++      },
++      {
++        "id": "debug",
++        "label": "调试模式",
++        "required": false,
++        "component": "toggle",
++        "description": "启用调试输出。"
++      },
++      {
++        "id": "version",
++        "label": "版本",
++        "required": false,
++        "component": "segmented-control",
++        "description": "工具执行策略版本 v1/v2。"
++      },
++      {
++        "id": "name",
++        "label": "子图名称",
++        "required": false,
++        "component": "text-input",
++        "description": "作为子图被引用时的名字。"
++      }
++    ]
++  },
++  "advanced_mode": {
++    "title": "高级模式：StateGraph / MessageGraph",
++    "description": "高级图编排配置，包含节点、边和 Schema。",
++    "fields": [
++      {
++        "id": "graph_type",
++        "label": "图类型",
++        "required": true,
++        "component": "select",
++        "description": "StateGraph 或 MessageGraph（后者已弃用）。"
++      },
++      {
++        "id": "state_schema",
++        "label": "状态 Schema",
++        "required": true,
++        "component": "schema-editor",
++        "description": "定义共享状态字段与 reducer。"
++      },
++      {
++        "id": "context_schema",
++        "label": "上下文 Schema",
++        "required": false,
++        "component": "schema-editor",
++        "description": "运行时 context 结构定义。"
++      },
++      {
++        "id": "input_schema",
++        "label": "输入 Schema",
++        "required": false,
++        "component": "schema-editor",
++        "description": "图输入结构。"
++      },
++      {
++        "id": "output_schema",
++        "label": "输出 Schema",
++        "required": false,
++        "component": "schema-editor",
++        "description": "图输出结构。"
++      },
++      {
++        "id": "nodes",
++        "label": "节点",
++        "required": true,
++        "component": "node-canvas",
++        "description": "节点集合（名称、执行体、策略）。"
++      },
++      {
++        "id": "edges",
++        "label": "边",
++        "required": true,
++        "component": "edge-canvas",
++        "description": "普通边/条件边连接与路由配置。"
++      },
++      {
++        "id": "interrupt_before",
++        "label": "前置中断",
++        "required": false,
++        "component": "multi-select",
++        "description": "在指定节点前触发中断。"
++      },
++      {
++        "id": "interrupt_after",
++        "label": "后置中断",
++        "required": false,
++        "component": "multi-select",
++        "description": "在指定节点后触发中断。"
++      },
++      {
++        "id": "checkpointer",
++        "label": "Checkpointer",
++        "required": false,
++        "component": "select",
++        "description": "持久化配置：None / InMemory / Sqlite / Postgres / 自定义。"
++      },
++      {
++        "id": "store",
++        "label": "全局 Store",
++        "required": false,
++        "component": "select",
++        "description": "跨线程的全局存储。"
++      },
++      {
++        "id": "debug",
++        "label": "调试模式",
++        "required": false,
++        "component": "toggle",
++        "description": "启用调试输出。"
++      },
++      {
++        "id": "name",
++        "label": "图名称",
++        "required": false,
++        "component": "text-input",
++        "description": "编译后的图名称。"
++      }
++    ]
++  },
++  "runtime_config": {
++    "title": "运行时配置（记忆/时间旅行）",
++    "description": "运行时 thread/checkpoint 参数。",
++    "fields": [
++      {
++        "id": "thread_id",
++        "label": "Thread ID",
++        "required": true,
++        "component": "text-input",
++        "description": "线程标识，用于分隔会话。"
++      },
++      {
++        "id": "checkpoint_id",
++        "label": "Checkpoint ID",
++        "required": false,
++        "component": "text-input",
++        "description": "指定 checkpoint 恢复或时间旅行。"
++      },
++      {
++        "id": "checkpoint_ns",
++        "label": "Checkpoint Namespace",
++        "required": false,
++        "component": "text-input",
++        "description": "子图/任务命名空间。"
++      }
++    ]
++  }
++}
+diff --git a/examples/graph-studio/frontend/app.js b/examples/graph-studio/frontend/app.js
+new file mode 100644
+index 0000000..a7616a3
+--- /dev/null
++++ b/examples/graph-studio/frontend/app.js
+@@ -0,0 +1,106 @@
++const API_BASE = "http://localhost:8000";
++
++const modeButtons = document.querySelectorAll(".mode-btn");
++const configFieldsEl = document.getElementById("config-fields");
++const runtimeFieldsEl = document.getElementById("runtime-fields");
++let schemaCache = null;
++let activeMode = "quick";
++
++const iconSvg = `
++  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
++    <circle cx="12" cy="12" r="9"></circle>
++    <line x1="12" y1="8" x2="12" y2="8"></line>
++    <line x1="12" y1="12" x2="12" y2="16"></line>
++  </svg>
++`;
++
++function buildField(field) {
++  const wrapper = document.createElement("div");
++  wrapper.className = "field";
++
++  const header = document.createElement("div");
++  header.className = "field-header";
++
++  const title = document.createElement("div");
++  title.className = "field-title";
++  title.textContent = field.label;
++
++  const meta = document.createElement("div");
++  meta.className = "field-meta";
++
++  const badge = document.createElement("span");
++  badge.className = "badge";
++  badge.textContent = field.component;
++
++  const info = document.createElement("span");
++  info.className = "info-icon";
++  info.innerHTML = iconSvg;
++  info.title = field.description;
++
++  if (field.required) {
++    const required = document.createElement("span");
++    required.className = "badge";
++    required.textContent = "必填";
++    meta.appendChild(required);
++  }
++
++  meta.appendChild(badge);
++  meta.appendChild(info);
++
++  header.appendChild(title);
++  header.appendChild(meta);
++
++  const description = document.createElement("div");
++  description.className = "field-meta";
++  description.textContent = field.description;
++
++  wrapper.appendChild(header);
++  wrapper.appendChild(description);
++
++  return wrapper;
++}
++
++function renderFields(modeKey) {
++  if (!schemaCache) {
++    return;
++  }
++
++  const section = modeKey === "quick" ? schemaCache.quick_mode : schemaCache.advanced_mode;
++  configFieldsEl.innerHTML = "";
++
++  const title = document.createElement("div");
++  title.className = "field-meta";
++  title.textContent = section.description;
++  configFieldsEl.appendChild(title);
++
++  section.fields.forEach((field) => {
++    configFieldsEl.appendChild(buildField(field));
++  });
++
++  runtimeFieldsEl.innerHTML = "";
++  const runtimeTitle = document.createElement("div");
++  runtimeTitle.className = "field-meta";
++  runtimeTitle.textContent = schemaCache.runtime_config.description;
++  runtimeFieldsEl.appendChild(runtimeTitle);
++
++  schemaCache.runtime_config.fields.forEach((field) => {
++    runtimeFieldsEl.appendChild(buildField(field));
++  });
++}
++
++async function loadSchema() {
++  const response = await fetch(`${API_BASE}/api/schema`);
++  schemaCache = await response.json();
++  renderFields(activeMode);
++}
++
++modeButtons.forEach((button) => {
++  button.addEventListener("click", () => {
++    modeButtons.forEach((btn) => btn.classList.remove("active"));
++    button.classList.add("active");
++    activeMode = button.dataset.mode;
++    renderFields(activeMode);
++  });
++});
++
++loadSchema();
+diff --git a/examples/graph-studio/frontend/index.html b/examples/graph-studio/frontend/index.html
+new file mode 100644
+index 0000000..e5a5f72
+--- /dev/null
++++ b/examples/graph-studio/frontend/index.html
+@@ -0,0 +1,70 @@
++<!doctype html>
++<html lang="zh-CN">
++  <head>
++    <meta charset="UTF-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
++    <title>LangGraph 可视化编排工作室</title>
++    <link rel="stylesheet" href="styles.css" />
++  </head>
++  <body>
++    <div class="app">
++      <header class="app-header">
++        <div>
++          <h1>LangGraph 可视化编排工作室</h1>
++          <p class="subtitle">前后端分离：前端消费后端 Schema 配置 API</p>
++        </div>
++        <div class="actions">
++          <button class="secondary">保存</button>
++          <button class="secondary">校验</button>
++          <button class="primary">运行</button>
++        </div>
++      </header>
++
++      <section class="app-body">
++        <aside class="sidebar">
++          <div class="panel">
++            <div class="mode-toggle">
++              <button class="mode-btn active" data-mode="quick">快速模式</button>
++              <button class="mode-btn" data-mode="advanced">高级模式</button>
++            </div>
++          </div>
++
++          <div class="panel" id="config-panel">
++            <div class="panel-title">配置项</div>
++            <div id="config-fields" class="panel-body"></div>
++          </div>
++
++          <div class="panel" id="runtime-panel">
++            <div class="panel-title">运行时配置</div>
++            <div id="runtime-fields" class="panel-body"></div>
++          </div>
++        </aside>
++
++        <main class="canvas">
++          <div class="canvas-header">
++            <h2>画布 Canvas</h2>
++            <div class="canvas-legend">
++              <span class="pill">节点</span>
++              <span class="pill pill-alt">普通边</span>
++              <span class="pill pill-warning">条件边</span>
++            </div>
++          </div>
++          <div class="canvas-body">
++            <div class="node">Agent Node</div>
++            <div class="node">Tool Node</div>
++            <div class="node">Validator</div>
++            <div class="edge">
++              <span>agent → tools</span>
++            </div>
++            <div class="edge conditional">
++              <span>router → {tool_a | tool_b}</span>
++            </div>
++            <div class="canvas-note">所有字段右侧带有说明 icon，可快速查看字段含义。</div>
++          </div>
++        </main>
++      </section>
++    </div>
++
++    <script src="app.js"></script>
++  </body>
++</html>
+diff --git a/examples/graph-studio/frontend/styles.css b/examples/graph-studio/frontend/styles.css
+new file mode 100644
+index 0000000..f971143
+--- /dev/null
++++ b/examples/graph-studio/frontend/styles.css
+@@ -0,0 +1,229 @@
++:root {
++  color-scheme: light;
++  font-family: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif;
++  --bg: #f5f6fa;
++  --panel: #ffffff;
++  --text: #1f2a44;
++  --muted: #5c677d;
++  --primary: #3b6cff;
++  --border: #e3e7ef;
++  --shadow: 0 8px 20px rgba(31, 42, 68, 0.08);
++}
++
++* {
++  box-sizing: border-box;
++}
++
++body {
++  margin: 0;
++  background: var(--bg);
++  color: var(--text);
++}
++
++.app {
++  padding: 24px;
++}
++
++.app-header {
++  display: flex;
++  justify-content: space-between;
++  align-items: center;
++  gap: 24px;
++}
++
++.subtitle {
++  margin: 6px 0 0;
++  color: var(--muted);
++}
++
++.actions {
++  display: flex;
++  gap: 12px;
++}
++
++button {
++  border: none;
++  border-radius: 10px;
++  padding: 10px 18px;
++  font-size: 14px;
++  cursor: pointer;
++}
++
++button.primary {
++  background: var(--primary);
++  color: #fff;
++  box-shadow: var(--shadow);
++}
++
++button.secondary {
++  background: #eef2ff;
++  color: var(--primary);
++}
++
++.app-body {
++  display: grid;
++  grid-template-columns: 360px 1fr;
++  gap: 24px;
++  margin-top: 24px;
++}
++
++.sidebar {
++  display: flex;
++  flex-direction: column;
++  gap: 16px;
++}
++
++.panel {
++  background: var(--panel);
++  border-radius: 16px;
++  padding: 16px;
++  box-shadow: var(--shadow);
++  border: 1px solid var(--border);
++}
++
++.panel-title {
++  font-weight: 600;
++  margin-bottom: 12px;
++}
++
++.panel-body {
++  display: flex;
++  flex-direction: column;
++  gap: 12px;
++}
++
++.mode-toggle {
++  display: flex;
++  gap: 8px;
++}
++
++.mode-btn {
++  flex: 1;
++  background: #f1f4ff;
++  color: var(--primary);
++}
++
++.mode-btn.active {
++  background: var(--primary);
++  color: #fff;
++}
++
++.field {
++  border: 1px solid var(--border);
++  border-radius: 12px;
++  padding: 10px 12px;
++  background: #fbfcff;
++}
++
++.field-header {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 8px;
++}
++
++.field-title {
++  font-size: 14px;
++  font-weight: 600;
++}
++
++.field-meta {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  font-size: 12px;
++  color: var(--muted);
++}
++
++.badge {
++  background: #e9edff;
++  color: var(--primary);
++  padding: 2px 8px;
++  border-radius: 999px;
++}
++
++.info-icon {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  width: 18px;
++  height: 18px;
++  border-radius: 50%;
++  background: #eef2ff;
++  color: var(--primary);
++  font-size: 12px;
++  cursor: help;
++}
++
++.canvas {
++  background: var(--panel);
++  border-radius: 16px;
++  padding: 20px;
++  box-shadow: var(--shadow);
++  border: 1px solid var(--border);
++}
++
++.canvas-header {
++  display: flex;
++  justify-content: space-between;
++  align-items: center;
++}
++
++.canvas-legend {
++  display: flex;
++  gap: 8px;
++}
++
++.pill {
++  padding: 4px 10px;
++  border-radius: 999px;
++  background: #eef2ff;
++  color: var(--primary);
++  font-size: 12px;
++}
++
++.pill-alt {
++  background: #f1f5f9;
++  color: #475569;
++}
++
++.pill-warning {
++  background: #fff7ed;
++  color: #c2410c;
++}
++
++.canvas-body {
++  margin-top: 20px;
++  display: grid;
++  gap: 12px;
++}
++
++.node {
++  padding: 12px 16px;
++  border-radius: 12px;
++  background: #f8fafc;
++  border: 1px dashed #cbd5f5;
++}
++
++.edge {
++  padding: 10px 14px;
++  border-radius: 10px;
++  background: #f1f5f9;
++  color: #64748b;
++}
++
++.edge.conditional {
++  background: #fff7ed;
++  color: #c2410c;
++}
++
++.canvas-note {
++  margin-top: 8px;
++  color: var(--muted);
++}
++
++@media (max-width: 1000px) {
++  .app-body {
++    grid-template-columns: 1fr;
++  }
++}
+-- 
+2.43.0
